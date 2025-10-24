@@ -1,9 +1,15 @@
+import urllib
 import requests
 from bs4 import BeautifulSoup
 import json
 import time
 import os
 import re
+
+# URL生成ヘルパー
+def build_suumo_url(base_url: str, params: dict):
+    query = urllib.parse.urlencode(params)
+    return f"{base_url}?{query}"
 
 # URL例
 # https://suumo.jp/jj/chintai/ichiran/FR301FC001/?ar=030&bs=040&ta=14&sa=01&sngz=&po1=25&pc=10
@@ -12,25 +18,31 @@ import re
 # 設定
 # ===============================
 PARAMS = {
-    "ar": "030",  # エリア（例: 東京23区）
-    "bs": "040",  # 建物タイプ（例: マンション）
-    "ta": "14",   # 都道府県（例: 東京都）
-    # "sc": "13104",# 市区町村（例: 渋谷区）
-    "po1": "25",  # 並び順（例: 新着順）
-    "pc": "10",   # 1ページあたりの表示件数
+    "ar": "030",     # エリア（首都圏）
+    "bs": "040",     # 建物種別: 40=賃貸マンション
+    "ta": "14",      # 都道府県: 14=神奈川
+    "sc": "14112",   # 市区: 14112=横浜市神奈川区
+    "cb": "0.0",     # 下限賃料（万円）
+    "ct": "8.0",     # 上限賃料（万円）
+    "et": "15",      # 徒歩時間（分）
+    "mb": "20",      # 専有面積下限（m2）
+    "mt": "9999999", # 専有面積上限
+    "po1": "25",     # 並び順: 新着順
+    "pc": "10",      # 表示件数
+    "sngz": "",      # 一人暮らし向けなど
 }
 
-URL = f"https://suumo.jp/jj/chintai/ichiran/FR301FC001/?{requests.compat.urlencode(PARAMS)}"
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-OUTPUT_PATH = "data/suumo_" + PARAMS["ta"] + ".json"
-os.makedirs("data", exist_ok=True)
-
-print("🔍 Scraping SUUMO with URL:", URL)
 results = []
 
-# ===============================
-# ユーティリティ関数
-# ===============================
+BASE_URL = "https://suumo.jp/jj/chintai/ichiran/FR301FC001/"
+# URL生成
+url = build_suumo_url(BASE_URL, PARAMS)
+print("🔍 Target URL:", url)
+
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+OUTPUT_PATH = "data/suumo_" + PARAMS["sc"] + ".json"
+os.makedirs("data", exist_ok=True)
+
 def clean(text):
     return re.sub(r"\s+", " ", text.strip()) if text else ""
 
@@ -92,7 +104,7 @@ def parse_age(text):
 # ===============================
 for page in range(1, 2):  # ページ数調整
     print(f"📄 Fetching page {page} ...")
-    url = f"{URL}&page={page}"
+    url = f"{url}&page={page}"
     res = requests.get(url, headers=HEADERS)
     if res.status_code != 200:
         print("❌ Failed:", res.status_code)
